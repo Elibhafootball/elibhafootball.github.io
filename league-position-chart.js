@@ -1,6 +1,31 @@
 (()=>{'use strict';
 const colors={"Adelaide Wanderers":"#c92c32","AFC Droy":"#33383f","Antonito Boilermen":"#db721f","Baptist Railway Athletic":"#25824b","Beaumaris United":"#626b76","Birkstall Welfare":"#273d68","Boulton Rovers":"#17623b","Brath Vale":"#2669b5","Brenton Mill Spartans":"#2669b5","Bricknell Town":"#33383f","Brighthaven Regent":"#2669b5","Brizes Apps":"#bb8c10","Brunigton Town":"#273d68","Camptown Athletic":"#db721f","Carlton Town":"#c92c32","Carmichael Town":"#25824b","Chapeltown Academical":"#428cb9","Clawton-in-Ribbert":"#c92c32","Clevedon Magna":"#17623b","Clifton Albion":"#bb8c10","Copeside Union":"#33383f","Courteney Villa":"#80394d","Courton Lees":"#80394d","Crayness United":"#2669b5","Deportivo Leon":"#33383f","Dockside Admirals":"#bb8c10","Draycott Town":"#2669b5","Durham West End":"#c92c32","Dynamo Denton":"#2669b5","East Camberwell United":"#c92c32","Edwalton":"#25824b","Eleanor's Bay Cosmos":"#274b86","FC Brados":"#741d38","Frotes Juniors":"#33383f","Georgetown Atlantic":"#273d68","Gresdon Methodists":"#c92c32","Gresdon Town":"#db721f","Hardwick Rovers":"#c92c32","Hassockstown Ramblers":"#33383f","Heckingborough":"#2669b5","Hereford & Aspley":"#db721f","Holloway Sands":"#c92c32","Hoxbeth Amateurs":"#80394d","Jessopstown Rangers":"#33383f","Jostinians":"#c92c32","Kingsport Bohemians":"#33383f","Kintyre Coastguard":"#bf8219","Kirkby Harriers":"#2669b5","La Robla":"#c92c32","Lambeth":"#c92c32","Lansdowne 1981":"#c92c32","Large United":"#c92c32","Large Victoria":"#274b86","Lavender Park":"#428cb9","Lennox Meridian":"#c92c32","Little Antonito":"#428cb9","Little Padstow":"#33383f","Mannion":"#80394d","Maulover Bay Rowdies":"#626b76","New Lincoln":"#c92c32","New Lincoln University":"#274b86","New Plymouth Mariners":"#25824b","Newark Port":"#33383f","North Denton United":"#428cb9","Palmerston United":"#274b86","Partizan Warfield":"#33383f","Petherick Ferry":"#273d68","Port Bristol Rovers":"#2669b5","Port Fowey Royals":"#c92c32","Port Orient Battery":"#9e3336","Princes Yeomouth":"#273d68","Purditon Town":"#c92c32","Queenstown Riot":"#2669b5","Racing Club":"#428cb9","Real San Domingo":"#33383f","Redmond Town":"#c92c32","Rocastle United":"#c92c32","Sancti Spiritus":"#bb8c10","Santiago de Brados":"#c92c32","Serjeant's Bay":"#25824b","South Bay Sports":"#db721f","Southcastle United":"#33383f","St John Meridian":"#bb8c10","St Jude":"#c92c32","St Luke's Yonder":"#c92c32","St Vincent All Stars":"#2669b5","Stoke Town":"#c92c32","Stoneleigh Town":"#697582","Stoughborough Town":"#25824b","Sunnymede Rangers":"#bb8c10","Swannbridge Town":"#c92c32","Syrell Regis Rescue":"#db721f","The Maldons":"#274b86","The Mavericks":"#c92c32","Thorpe St Martin":"#274b86","Torpedo Webbstown":"#33383f","Uffington Edge":"#274b86","Vaughanstown":"#bb8c10","Walker Celtic":"#25824b","Walpool International":"#33383f","Walpool Seagulls":"#2669b5","Warfield Industrial":"#c92c32","West Heath Rangers":"#697582","West Walpool Juniors":"#bb8c10","Westville Wanderers":"#c92c32","Whatton 004":"#2669b5","Whitburn Carew":"#c92c32","Wincanton Athletic":"#c92c32","Windaybank Thistle":"#bb8c10","Worthington Rovers":"#c92c32","Wyvernmouth Dockers":"#c92c32"};
 const root=document.querySelector('main');if(!root)return;
+// Resolve club identities from the canonical navigation links before building charts.
+const clubLinks=new Map();
+const nameKey=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+for(const a of document.querySelectorAll('nav a[href^="../clubs/"]')){
+  const href=a.getAttribute('href');
+  if(/^\.\.\/clubs\/[^/]+\.html$/.test(href))clubLinks.set(nameKey(a.textContent),href);
+}
+const european=/\s*\((?:CL|EL|ECL|UCL|UEL|UECL|EC|EC1|EC2|EC3|UC|CWC|UEFA|ECC|ECWC|IC|ICFC)\)\s*$/i;
+for(const cell of root.querySelectorAll('.league-table td.club, .live-table td.live-team')){
+  const existing=cell.querySelector('a');
+  if(existing)continue;
+  const node=[...cell.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());
+  if(!node)continue;
+  let name=node.textContent.trim(), suffix='';
+  const status=name.match(/\s*\((?:C|R|P|PO)\)$/i);
+  if(status){suffix=status[0];name=name.slice(0,-suffix.length);}
+  while(european.test(name))name=name.replace(european,'').trim();
+  const href=clubLinks.get(nameKey(name));
+  if(!href)continue;
+  const a=document.createElement('a');a.href=href;a.textContent=name;
+  node.replaceWith(a,document.createTextNode(suffix));
+  if(cell.classList.contains('club')&&!cell.querySelector('.league-club-crest')){
+    const img=document.createElement('img');img.className='league-club-crest';img.src='../clubs/crests/'+href.split('/').pop().replace('.html','.png');img.alt='';img.setAttribute('aria-hidden','true');img.loading='lazy';cell.prepend(img);
+  }
+}
 const blocks=[...root.querySelectorAll('.round-block')];const rounds=blocks.map(b=>{const rows=[...b.querySelectorAll('.live-table tbody tr')];return rows.map((row,i)=>{const a=row.querySelector('.live-team a');return a?{name:a.textContent.trim(),href:a.getAttribute('href'),pos:parseInt(row.cells[0]?.textContent,10),played:parseInt(row.cells[1]?.textContent,10),pts:row.querySelector('.live-pts')?.textContent.trim()}:null}).filter(Boolean)}).filter(x=>x.length>0);
 if(rounds.length<2)return;
 // Associate each recorded result with the club's next game number, not the round label.
